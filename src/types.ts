@@ -6,7 +6,7 @@ export interface Employee {
   da: number;
   hra: number;
   otherAllowance: number;
-  customAllowances: Record<string, number>;
+  customAllowances: Record<string, number | string>;
   grossSalary: number;
   tax: number;
   healthInsurance: number;
@@ -15,10 +15,14 @@ export interface Employee {
   createdAt?: string;
 }
 
+export type ColumnType = 'percent' | 'text' | 'choice';
+
 export interface CustomAllowance {
   id: string;
   label: string;
-  rate: number;
+  type: ColumnType;
+  rate: number;       // only used for 'percent'
+  options?: string[]; // only used for 'choice'
 }
 
 export interface PayrollSettings {
