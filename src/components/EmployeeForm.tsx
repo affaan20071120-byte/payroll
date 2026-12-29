@@ -19,20 +19,29 @@ export function EmployeeForm({ employee, settings, existingEmployees, onSave, on
   const bc = isEdit ? '#ff6b35' : '#00e5ff';
 
   const [empNo, setEmpNo] = useState(employee?.empNo?.toString() || '');
-  
-  // Removed automatic sequential ID generation to allow free entry
-
   const [name, setName] = useState(employee?.name || '');
   const [job, setJob] = useState(employee?.job || '');
   const [basicSalary, setBasicSalary] = useState(employee?.basicSalary?.toString() || '');
-  
+
+  // Values for the non-number columns (text, dropdown), per employee
+  const [textValues, setTextValues] = useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {};
+    (settings.customAllowances || []).forEach(ca => {
+      if (ca.type && ca.type !== 'percent') {
+        const v = employee?.customAllowances?.[ca.id];
+        out[ca.id] = v !== undefined && v !== null ? String(v) : '';
+      }
+    });
+    return out;
+  });
+
   const [showJobDropdown, setShowJobDropdown] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  
+
   const [hiddenJobs, setHiddenJobs] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem('payroll_hidden_jobs') || '[]'); } catch { return []; }
   });
-  
+
   const handleHideJob = (j: string, e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
@@ -53,20 +62,20 @@ export function EmployeeForm({ employee, settings, existingEmployees, onSave, on
 
     const basic = parseFloat(basicSalary);
     const id = parseInt(empNo, 10);
-    
+
     if (isNaN(basic)) {
-       setErrorMsg("Basic Salary must be a number.");
-       return;
+      setErrorMsg("Basic Salary must be a number.");
+      return;
     }
     if (isNaN(id)) {
-       setErrorMsg("Employee Number must be a number.");
-       return;
+      setErrorMsg("Employee Number must be a number.");
+      return;
     }
 
-    const { 
-      da, hra, otherAllowance, customAllowances, grossSalary, 
-      tax, healthInsurance, carInsurance, netSalary 
-    } = calculateSalaryComponents(job, basic, settings);
+    const {
+      da, hra, otherAllowance, customAllowances, grossSalary,
+      tax, healthInsurance, carInsurance, netSalary
+    } = calculateSalaryComponents(job, basic, settings, textValues);
 
     try {
       onSave({
@@ -93,10 +102,13 @@ export function EmployeeForm({ employee, settings, existingEmployees, onSave, on
     }
   };
 
+  const selectStyle = { borderColor: `${bc}50` };
+  const selectClass = "w-full bg-[#05050f]/50 border-2 rounded-2xl px-5 py-4 text-white focus:outline-none transition-all font-sans text-lg";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[#05050f]/60 backdrop-blur-sm" onClick={onCancel}></div>
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -105,7 +117,7 @@ export function EmployeeForm({ employee, settings, existingEmployees, onSave, on
         style={{ borderColor: `${bc}80` }}
       >
         <div className="absolute inset-0 rounded-[30px] shadow-[0_0_30px_inset] pointer-events-none" style={{ color: `${bc}20` }}></div>
-        <h2 
+        <h2
           className="text-3xl font-bold text-center mb-8 tracking-tighter drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]"
           style={{ color: bc }}
         >
@@ -156,7 +168,7 @@ export function EmployeeForm({ employee, settings, existingEmployees, onSave, on
                 style={{ borderColor: `${bc}50` }}
                 placeholder={`Select ${settings.jobLabel.toLowerCase()}...`}
               />
-              <div 
+              <div
                 className="absolute right-5 top-1/2 -translate-y-1/2 cursor-pointer opacity-70 hover:opacity-100 transition-opacity z-30"
                 onClick={() => setShowJobDropdown(!showJobDropdown)}
                 style={{ color: bc }}
@@ -164,10 +176,10 @@ export function EmployeeForm({ employee, settings, existingEmployees, onSave, on
                 ▼
               </div>
             </div>
-            
-              <AnimatePresence>
+
+            <AnimatePresence>
               {showJobDropdown && (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
@@ -177,12 +189,12 @@ export function EmployeeForm({ employee, settings, existingEmployees, onSave, on
                   <div className={`max-h-48 overflow-y-auto overflow-x-hidden ${isEdit ? 'orange-scrollbar' : 'cyan-scrollbar'}`}>
                     <AnimatePresence>
                       {dynamicJobs.map(j => (
-                        <motion.div 
+                        <motion.div
                           layout
                           initial={{ opacity: 0, height: 0 }}
                           animate={{ opacity: 1, height: 'auto' }}
                           exit={{ opacity: 0, height: 0 }}
-                          key={j} 
+                          key={j}
                           className="px-5 py-3 cursor-pointer text-white/90 font-medium transition-colors hover:bg-white/10 flex justify-between items-center group"
                           onMouseDown={(e) => {
                             e.preventDefault();
@@ -224,6 +236,44 @@ export function EmployeeForm({ employee, settings, existingEmployees, onSave, on
               placeholder="0.00"
             />
           </div>
+
+          {/* Extra columns from Settings: appear automatically */}
+          {(settings.customAllowances || []).filter(ca => ca.type && ca.type !== 'percent').map(ca => {
+            const value = textValues[ca.id] ?? '';
+            const setValue = (v: string) => setTextValues(prev => ({ ...prev, [ca.id]: v }));
+
+            let control;
+            if (ca.type === 'choice' && (ca.options || []).length > 0) {
+              control = (
+                <select value={value} onChange={(e) => setValue(e.target.value)} className={selectClass} style={selectStyle}>
+                  <option value="" className="bg-[#0b0b1a]">Select {ca.label || 'value'}...</option>
+                  {(ca.options || []).map(opt => (
+                    <option key={opt} value={opt} className="bg-[#0b0b1a]">{opt}</option>
+                  ))}
+                </select>
+              );
+            } else {
+              control = (
+                <input
+                  type="text"
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  className="w-full bg-[#05050f]/50 border-2 rounded-2xl px-5 py-4 text-white placeholder-white/30 focus:outline-none transition-all font-sans text-lg"
+                  style={selectStyle}
+                  placeholder={`Enter ${(ca.label || 'value').toLowerCase()}...`}
+                />
+              );
+            }
+
+            return (
+              <div key={ca.id} className="space-y-2">
+                <label className="block text-[#00d2ff] text-xs font-bold uppercase tracking-widest pl-1">
+                  🏷️ {ca.label || 'Column'}:
+                </label>
+                {control}
+              </div>
+            );
+          })}
 
           <div className="flex justify-center gap-6 pt-8">
             <GlowButton type="submit" color={bc} glowColor={bc} className="flex-1 h-[50px] px-6 text-xs tracking-widest font-bold uppercase shadow-[0_0_20px_rgba(255,255,255,0.3)]">
