@@ -12,6 +12,7 @@ import { LiveGraphModal } from './LiveGraphModal';
 import { DeleteModal } from './DeleteModal';
 import { exportToPDF } from '../lib/pdf-export';
 import { exportToExcel } from '../lib/excel-export';
+import { formatCustomValue } from '../lib/payroll-utils';
 import { Menu, Search, Plus, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -47,7 +48,7 @@ export function PayrollSystem() {
   const [search, setSearch] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isTableVisible, setIsTableVisible] = useState(true);
-  
+
   const [selectedEmpIds, setSelectedEmpIds] = useState<Set<number>>(new Set());
 
   // Modal States
@@ -59,7 +60,7 @@ export function PayrollSystem() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isGraphOpen, setIsGraphOpen] = useState(false);
-  
+
   // SESSION-ONLY CHAT MEMORY (Wipes on refresh, but stays during session)
   const [chatHistory, setChatHistory] = useState<any[]>([{
     role: 'model',
@@ -68,7 +69,7 @@ export function PayrollSystem() {
 
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [deleteMode, setDeleteMode] = useState<'selected' | 'all'>('selected');
-  
+
   // Tabs state
   const [tabs, setTabs] = useState(() => {
     const saved = localStorage.getItem('payroll_tabs');
@@ -95,13 +96,13 @@ export function PayrollSystem() {
     }));
   };
 
-  const filteredEmployees = employees.filter(e => 
-    e.name.toLowerCase().includes(search.toLowerCase()) || 
+  const filteredEmployees = employees.filter(e =>
+    e.name.toLowerCase().includes(search.toLowerCase()) ||
     e.empNo.toString().includes(search)
   );
 
   const handleToggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
-  
+
   const handleToggleTable = () => setIsTableVisible(!isTableVisible);
 
   const handleAddEmployee = () => {
@@ -187,14 +188,14 @@ export function PayrollSystem() {
   return (
     <div className="flex flex-col h-screen w-full overflow-hidden text-white font-sans selection:bg-[#0080ff]/40 bg-[#05050f]">
       <UniverseBackground />
-      
+
   <div className="flex items-end h-14 w-full bg-gradient-to-b from-[#0a0a14] to-[#161625] px-2 pt-2 gap-1 select-none relative z-20 shadow-[0_4px_20px_rgba(0,128,255,0.1)]">
         <div className="flex gap-1 overflow-x-auto flex-1 h-full items-end blue-horizontal-scrollbar shrink-0 pb-1">
           <AnimatePresence initial={false}>
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
-              <motion.div 
+              <motion.div
                 key={tab.id}
                 layout
                 initial={{ opacity: 0, scale: 0.8, y: 15, width: 0, paddingLeft: 0, paddingRight: 0, marginRight: 0 }}
@@ -205,8 +206,8 @@ export function PayrollSystem() {
                 whileHover={{ y: isActive ? 0 : -2 }}
                 whileTap={{ scale: 0.98 }}
                 className={`flex shrink-0 items-center gap-2 h-[42px] max-w-[240px] rounded-t-[14px] transition-colors duration-300 cursor-pointer group relative overflow-hidden ${
-                  isActive 
-                    ? 'bg-gradient-to-b from-[#2a2a4a] to-[#1e1e35] z-10 text-white shadow-[0_-8px_20px_rgba(0,128,255,0.15)] border-t border-[#0080ff]/30' 
+                  isActive
+                    ? 'bg-gradient-to-b from-[#2a2a4a] to-[#1e1e35] z-10 text-white shadow-[0_-8px_20px_rgba(0,128,255,0.15)] border-t border-[#0080ff]/30'
                     : 'bg-gradient-to-b from-[#161625] to-[#10101d] hover:bg-[#1c1c30] text-white/60 hover:text-white/90 border-t border-transparent hover:border-white/10'
                 }`}
               >
@@ -217,7 +218,7 @@ export function PayrollSystem() {
                 </div>
                 <span className="text-sm font-bold tracking-wide truncate flex-1">{tab.title}</span>
                 {tab.id !== 1 && (
-                  <motion.button 
+                  <motion.button
                     whileHover={{ scale: 1.2, rotate: 90 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={(e) => {
@@ -232,7 +233,7 @@ export function PayrollSystem() {
                   </motion.button>
                 )}
                 {isActive && (
-                    <motion.div 
+                    <motion.div
                         layoutId="activeTabBottom"
                         className="absolute inset-x-0 bottom-0 h-[3px] bg-white z-20 shadow-[0_0_12px_rgba(255,255,255,0.8)]"
                     />
@@ -241,7 +242,7 @@ export function PayrollSystem() {
               );
             })}
           </AnimatePresence>
-          <motion.button 
+          <motion.button
             layout
             whileHover={{ scale: 1.1, rotate: 90 }}
             whileTap={{ scale: 0.9 }}
@@ -257,7 +258,7 @@ export function PayrollSystem() {
         {/* Sidebar */}
         <AnimatePresence initial={false}>
           {isSidebarOpen && (
-              <motion.div 
+              <motion.div
               initial={{ width: 0, opacity: 0, x: -50 }}
               animate={{ width: 280, opacity: 1, x: 0 }}
               exit={{ width: 0, opacity: 0, x: -50 }}
@@ -288,16 +289,16 @@ export function PayrollSystem() {
                   <GlowButton color="#20bf6b" glowColor="#20bf6b" onClick={() => exportToExcel(selectedEmpIds.size > 0 ? employees.filter(e => selectedEmpIds.has(e.empNo)) : employees)} className="py-4 text-sm font-bold tracking-wider uppercase shadow-[0_0_18px_rgba(32,191,107,0.5)]">
                      📊 Export Excel (CSV)
                   </GlowButton>
-                  <GlowButton 
-                    color="#45aaf2" 
-                    glowColor="#45aaf2" 
+                  <GlowButton
+                    color="#45aaf2"
+                    glowColor="#45aaf2"
                     onClick={() => {
                        if (selectedEmpIds.size === employees.length) {
                            setSelectedEmpIds(new Set()); // deselect all
                        } else {
                            setSelectedEmpIds(new Set(employees.map(e => e.empNo))); // select all
                        }
-                    }} 
+                    }}
                     className="py-4 text-sm font-bold tracking-wider uppercase shadow-[0_0_18px_rgba(69,170,242,0.5)]"
                   >
                      ☑️ {selectedEmpIds.size === employees.length ? "Deselect All" : "Select All"}
@@ -332,16 +333,16 @@ export function PayrollSystem() {
 
         {/* Main Content */}
         <div className="flex-1 flex flex-col overflow-hidden relative z-0 p-5 gap-5">
-          
+
           {/* Header Actions */}
           <div className="flex items-center gap-4">
-            <button 
+            <button
               onClick={handleToggleSidebar}
               className="w-12 h-12 rounded-full border-2 border-[#0080ff] bg-[#0080ff]/20 text-[#0080ff] flex items-center justify-center hover:bg-[#0080ff]/40 transition-colors flex-shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
-            
+
             <div className="relative flex-1 max-w-2xl">
               <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
                 <Search className="w-4 h-4 text-white/50" />
@@ -363,12 +364,12 @@ export function PayrollSystem() {
                 <thead className="sticky top-0 bg-[#5b69a2] z-20 shadow-xl border-b-2 border-[#6c7bbd]">
                   <tr>
                     {[
-                      settings.empNoLabel, settings.nameLabel, settings.jobLabel, 
-                      settings.basicLabel, settings.daLabel, settings.hraLabel, 
+                      settings.empNoLabel, settings.nameLabel, settings.jobLabel,
+                      settings.basicLabel, settings.daLabel, settings.hraLabel,
                       settings.allowanceLabel,
                       ...(settings.customAllowances || []).map(ca => ca.label),
-                      settings.grossLabel, settings.taxLabel, 
-                      settings.healthLabel, settings.carLabel, settings.netLabel, 
+                      settings.grossLabel, settings.taxLabel,
+                      settings.healthLabel, settings.carLabel, settings.netLabel,
                       "Actions"
                     ].map((h, i) => (
                       <th key={`${h}-${i}`} className="p-4 font-bold text-white whitespace-nowrap drop-shadow-[0_0_8px_rgba(0,210,255,0.8)]">
@@ -391,8 +392,8 @@ export function PayrollSystem() {
                     filteredEmployees.map((emp) => {
                       const isSelected = selectedEmpIds.has(emp.empNo);
                       return (
-                        <tr 
-                          key={emp.empNo} 
+                        <tr
+                          key={emp.empNo}
                           onClick={(e) => handleRowClick(emp.empNo, e)}
                           className={`cursor-pointer transition-all ${
                             isSelected ? 'bg-[#00d2ff]/30 backdrop-blur-md shadow-[inset_0_0_20px_rgba(0,210,255,0.3)]' : 'bg-[#1a1a2e]/40 hover:bg-[#00d2ff]/10 even:bg-[#161625]/60'
@@ -405,11 +406,11 @@ export function PayrollSystem() {
                           <td className={`p-4 whitespace-nowrap font-mono font-bold text-[#20bf6b] border-b ${isSelected ? 'border-t border-b border-[#00d2ff]' : 'border-[#00d2ff]/20'}`}>{emp.da.toLocaleString('en-US', {minimumFractionDigits:2})}</td>
                           <td className={`p-4 whitespace-nowrap font-mono font-bold text-[#20bf6b] border-b ${isSelected ? 'border-t border-b border-[#00d2ff]' : 'border-[#00d2ff]/20'}`}>{emp.hra.toLocaleString('en-US', {minimumFractionDigits:2})}</td>
                           <td className={`p-4 whitespace-nowrap font-mono font-bold text-[#20bf6b] border-b ${isSelected ? 'border-t border-b border-[#00d2ff]' : 'border-[#00d2ff]/20'}`}>{emp.otherAllowance.toLocaleString('en-US', {minimumFractionDigits:2})}</td>
-                          
+
                           {/* Dynamic Columns */}
                           {(settings.customAllowances || []).map(ca => (
                             <td key={ca.id} className={`p-4 whitespace-nowrap font-mono font-bold text-[#20bf6b] border-b ${isSelected ? 'border-t border-b border-[#00d2ff]' : 'border-[#00d2ff]/20'}`}>
-                              {(emp.customAllowances?.[ca.id] || 0).toLocaleString('en-US', {minimumFractionDigits:2})}
+                              {formatCustomValue(emp.customAllowances?.[ca.id], ca)}
                             </td>
                           ))}
 
@@ -441,7 +442,7 @@ export function PayrollSystem() {
       {/* Modals */}
       <AnimatePresence>
         {isDeleteConfirmOpen && (
-          <DeleteModal 
+          <DeleteModal
             mode={deleteMode}
             count={selectedEmpIds.size}
             onConfirm={handleConfirmDelete}
@@ -449,44 +450,45 @@ export function PayrollSystem() {
           />
         )}
         {isFormOpen && (
-          <EmployeeForm 
-            employee={editingEmp} 
+          <EmployeeForm
+            employee={editingEmp}
             settings={settings}
             existingEmployees={employees}
-            onSave={handleSaveEmployee} 
-            onCancel={() => setIsFormOpen(false)} 
+            onSave={handleSaveEmployee}
+            onCancel={() => setIsFormOpen(false)}
           />
         )}
         {isStatsOpen && (
           <StatsModal employees={employees} onClose={() => setIsStatsOpen(false)} />
         )}
         {isBreakdownOpen && (
-          <BreakdownModal 
-            employee={employees.find(e => e.empNo === Array.from(selectedEmpIds)[0])!} 
+          <BreakdownModal
+            employee={employees.find(e => e.empNo === Array.from(selectedEmpIds)[0])!}
             settings={settings}
-            onClose={() => setIsBreakdownOpen(false)} 
+            onClose={() => setIsBreakdownOpen(false)}
           />
         )}
         {isSortOpen && (
           <SortModal onSort={handleSort} onClose={() => setIsSortOpen(false)} />
         )}
         {isGraphOpen && (
-          <LiveGraphModal 
-            employees={selectedEmpIds.size > 0 ? employees.filter(e => selectedEmpIds.has(e.empNo)) : employees} 
-            onClose={() => setIsGraphOpen(false)} 
+          <LiveGraphModal
+            employees={selectedEmpIds.size > 0 ? employees.filter(e => selectedEmpIds.has(e.empNo)) : employees}
+            onClose={() => setIsGraphOpen(false)}
           />
         )}
         {isSettingsOpen && (
-          <SettingsModal 
-            settings={settings} 
-            onSave={(updated) => { setSettings(updated); setIsSettingsOpen(false); }} 
-            onClose={() => setIsSettingsOpen(false)} 
+          <SettingsModal
+            settings={settings}
+            onSave={(updated) => { setSettings(updated); setIsSettingsOpen(false); }}
+            onColumnsChange={(cols) => setSettings(prev => ({ ...prev, customAllowances: cols }))}
+            onClose={() => setIsSettingsOpen(false)}
           />
         )}
         {isChatOpen && (
-          <ChatBot 
-            onClose={() => setIsChatOpen(false)} 
-            employeesContext={employees} 
+          <ChatBot
+            onClose={() => setIsChatOpen(false)}
+            employeesContext={employees}
             geminiApiKey={settings.geminiApiKey}
             persistentMessages={chatHistory}
             setPersistentMessages={setChatHistory}
