@@ -1,6 +1,11 @@
-import { Employee, PayrollSettings, defaultSettings } from '../types';
+import { PayrollSettings, defaultSettings } from '../types';
 
-export function calculateSalaryComponents(job: string, basicSalary: number, settings: PayrollSettings = defaultSettings) {
+export function calculateSalaryComponents(
+  job: string,
+  basicSalary: number,
+  settings: PayrollSettings = defaultSettings,
+  textValues: Record<string, string> = {}
+) {
   const j = job.toUpperCase();
   let da = 0, hra = 0, tax = 0;
 
@@ -26,19 +31,29 @@ export function calculateSalaryComponents(job: string, basicSalary: number, sett
   const healthInsurance = basicSalary * settings.healthRate;
   const carInsurance = basicSalary * settings.carRate;
 
-  const customAllowances: Record<string, number> = {};
+  const customAllowances: Record<string, number | string> = {};
   let totalCustomAllowances = 0;
-  
-  if (settings.customAllowances) {
-    settings.customAllowances.forEach(ca => {
-      const val = basicSalary * ca.rate;
-      customAllowances[ca.id] = val;
-      totalCustomAllowances += val;
-    });
-  }
+
+  (settings.customAllowances || []).forEach(ca => {
+    const isPercent = !ca.type || ca.type === 'percent';
+    if (!isPercent) {
+      // Text and dropdown values are stored per employee and never affect the totals
+      customAllowances[ca.id] = textValues[ca.id] ?? '';
+      return;
+    }
+    const val = basicSalary * ca.rate;
+    customAllowances[ca.id] = val;
+    totalCustomAllowances += val;
+  });
 
   const grossSalary = basicSalary + da + hra + otherAllowance + totalCustomAllowances;
   const netSalary = grossSalary - tax - healthInsurance - carInsurance;
 
   return { da, hra, otherAllowance, customAllowances, grossSalary, tax, healthInsurance, carInsurance, netSalary };
+}
+
+// Shared display helper for tables and breakdowns
+export function formatCustomValue(value: number | string | undefined, ca?: { type?: string }): string {
+  if (ca?.type && ca.type !== 'percent') return value ? String(value) : '—';
+  return (Number(value) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
 }
